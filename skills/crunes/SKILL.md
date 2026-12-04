@@ -40,6 +40,7 @@ Pick the lightest execution mode and placement that fits:
 - **`job`**: Long-running background work; manage with `crunes -p job list` and `crunes -p job kill <id>`.
 - **`-b` batch**: Chains runes with `+`, but fails unless each rune grants `"batch"` permission.
 - **Local vs Template vs Plugin:** Keep repo-specific logic in `.crunes/runes/`. Use `crunes -p template apply` when a repo needs its own editable copy of a pattern. Package a plugin only when multiple repos share identical logic. Avoid global (`-g`) runes unless safe in *every* directory (`crunes -p bench <key>` before wiring into loops).
+- **Composing runes & plugins:** Read [references/composition-patterns.md](references/composition-patterns.md) when designing how shared plugins, project overrides, and adapters fit together.
 
 ### NEXT_SKILL
 - Designing, writing, or testing a rune -> **`crunes-write-rune`**

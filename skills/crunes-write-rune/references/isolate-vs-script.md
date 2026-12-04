@@ -9,7 +9,7 @@
 | **Sandbox** | `isolated-vm` V8 isolate; zero ambient access | Caller's full native OS permissions |
 | **Permissions** | Explicit `allow`/`deny` scopes in config | Refused by config (runs native) |
 | **Plugin trust** | User consents to declared scopes on install | Requires explicit `crunes plugin trust` per user |
-| **Use when** | Portable utilities, file/API/SQLite extraction, plugins | Host tooling, `.venv`/npm packages, complex shell pipelines |
+| **Use when** | Portable utilities, file/API/SQLite extraction, plugins, cross-rune calls (`utils.rune.*`) | Host tooling, `.venv`/npm packages, complex shell pipelines |
 
 ## Isolate Import Rules
 
@@ -18,3 +18,7 @@
 3. `@project/path` — resolves from project root; requires `fs.read`.
 4. `@plugin/path` — plugin runes only; resolves from plugin root (always readable).
 5. `node:*` — **always blocked** in isolates.
+
+## Cross-Rune Composition
+
+Isolates can invoke other runes via `utils.rune.exec`, `spawn`, and `job.*` (`crunes -p docs utils rune`), gated by `rune.run:<key>` without needing `shell.run`.
