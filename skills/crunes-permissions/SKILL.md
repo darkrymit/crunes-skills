@@ -1,158 +1,72 @@
 ---
 name: crunes-permissions
-description: Use when a rune hits a permission denial, when writing or widening an allow list in .crunes/config.json, when granting a plugin rune extra access, or when deciding what a global rune should be allowed to do.
+description: Use when a rune hits a permission denial, when scoping allow/deny lists or batch gates, when debugging shell.run with shell explain, or when managing global/rootless and plugin override blast radius.
+license: MIT
+compatibility: Requires crunes >= 0.14.5
+metadata:
+  author: DarkRymit
+  version: "0.14.5"
 ---
 
 # Rune Permissions
 
-Runes have no ambient access to anything. Every capability — reading a file, globbing, running a command, opening a socket — is a scope string declared in `.crunes/config.json`. Assumes `crunes >= 0.10.0` — check with `crunes --version`.
+Assumes `crunes >= 0.14.5` — check with `crunes --version`. Isolate runes have zero ambient access; every capability is an explicit scope in config.
 
-## Fix a denial in three steps
+## Decision Flow
 
-A denial looks like this:
+```dot
+digraph PERMISSIONS {
+    DIAGNOSE; CHECK_SHELL; SCOPE_GRANT; CHECK_LAYER; VERIFY;
 
-```
-[err] Rune "perm" failed:
-'fs.glob:*.md' is not permitted.
-```
-
-**The message contains the exact scope string the sandbox asked for.** Paste it verbatim into the rune's allow list and re-run. Do not paraphrase it, and do not reach for a wider pattern first — a related scope will not cover it. `fs.read:./**` does *not* satisfy `fs.glob:*.md`; glob is its own action.
-
-```json
-{
-  "runes": {
-    "perm": {
-      "run": {
-        "command": ".crunes/runes/perm.rune.js",
-        "permissions": { "allow": ["fs.glob:*.md", "shell.run:git *"] }
-      }
-    }
-  }
+    DIAGNOSE    -> CHECK_SHELL [label="shell.run DENIAL"];
+    DIAGNOSE    -> SCOPE_GRANT [label="EXACT SCOPE PRINTED"];
+    CHECK_SHELL -> SCOPE_GRANT [label="STAGE / REDIRECT SPLIT"];
+    SCOPE_GRANT -> CHECK_LAYER [label="GLOBAL OR PLUGIN?"];
+    CHECK_LAYER -> VERIFY      [label="CONFIG UPDATED"];
 }
 ```
 
-If the denial is a `shell.run` and the scope string looks stranger than the command you wrote, the problem is usually parsing rather than scoping — see below.
+### DIAGNOSE
+Read the denial verbatim: `'fs.glob:*.md' is not permitted.` The sandbox prints the exact scope string required. Paste that exact scope first rather than guessing a broader wildcard (`fs.read:./**` does *not* satisfy `fs.glob:*.md`; project `@project/` or `./relative` imports also require `fs.read`). Verify what a `@utils` call requires with `crunes -p docs utils <ns>`.
 
-## Scope grammar
-
-The shape is `<namespace>.<action>:<target>`, and the target syntax differs per action:
-
-```
-fs.read:src/**
-fs.write:dist/**
-fs.glob:*.md
-http.fetch:GET::https://api.github.com/*
-shell.run:git *
-sqlite.read:./state::db
-```
-
-Some targets carry two components separated by `::` — a method and a URL pattern for `http.fetch`, a location and a database name for `sqlite`, a cwd and a pattern for the long form of `fs.glob`. `*` is a wildcard throughout.
-
-Never guess which scope a function needs. Every `@utils` function documents its own requirement:
-
-```bash
-crunes -p docs utils fs        # each entry states "Requires `fs.<action>:<target>` permission"
-crunes -p docs utils <ns>
-```
-
-`fs` paths resolve from the project root — the directory containing `.crunes/`.
-
-## Debugging a shell denial
-
-`crunes shell explain` shows exactly how a command line decomposes and which scope each part needs:
+### CHECK_SHELL
+Before widening a `shell.run` grant, inspect how crunes parses the command:
 
 ```bash
 crunes -p shell explain "git log --oneline | head -3 > out.txt"
 ```
 
-```
-command positions:
-  @   0  git log --oneline
-          needs shell.run:git log --oneline
-  @  20  head -3
-          needs shell.run:head -3
+Every pipeline stage needs its own `shell.run` grant, and redirect targets need `fs.write`, not `shell.run`. Verify with `crunes -p shell --help`.
 
-redirects:
-  @  30  out.txt
-          needs fs.write:out.txt
-```
+### SCOPE_GRANT
+Follow least privilege and block boundaries:
+- **Prefer narrow scopes + `deny`:** `deny` is checked before `allow`. Even if using `"allow": ["*"]`, pair it with `"deny": ["fs.write:.env*"]` to protect secrets.
+- **Separate blocks:** `"repl"` does not inherit from `"run"` — duplicate shared scopes in `"repl"` if the rune has a REPL.
+- **Batching is a sibling gate:** `crunes run -b` fails unless a `"batch": { "allow": [...] }` block sits beside `"run"`.
+- **Script runes:** Config refuses `permissions` blocks on non-`.rune.js` runes because they run natively with full OS access.
 
-Every pipeline stage needs its own grant, and a redirect target needs an `fs.write` — not a `shell.run`. Run this before widening a shell scope; the answer is often that you granted one stage of three.
+### CHECK_LAYER
+Scope power to the narrowest config layer:
+- **Global (`~/.crunes/config.json`) & Rootless:** A global grant applies in **every directory** the rune is invoked from (and `fs`/`@project/` resolve against current cwd). Never grant broad `fs.write` or `shell.run` globally; move repo-specific power to `.crunes/config.json` (or `.crunes/config.local.json` for uncommitted personal overrides).
+- **CI:** Set `CRUNES_NO_GLOBAL=1` so developer global configs cannot alter CI runs.
+- **Plugin overrides & multi-part `::` scopes:** Read [references/scopes-and-layers.md](references/scopes-and-layers.md) when writing `http.fetch`/`sqlite` scopes, `batch` patterns, or `marketplace@plugin:rune` overrides.
 
-## Grants live in the block they apply to
-
-Grants sit inside the `run` block, and inside the `repl` block for a rune with a REPL. **`repl` does not inherit from `run`.** A rune that reads the same file in both modes lists the scope twice:
-
-```json
-"run":  { "command": ".crunes/runes/db.rune.js", "permissions": { "allow": ["sqlite.read:./state::db"] } },
-"repl": { "command": ".crunes/runes/db.rune.js", "permissions": { "allow": ["sqlite.read:./state::db", "sqlite.write:./state::db"] } }
-```
-
-`deny` is available alongside `allow` in either block and is checked first. An isolate rune can declare `"allow": ["*"]` for unrestricted access across all capabilities, with `deny` still enforcing exclusions (e.g. `"allow": ["*"], "deny": ["fs.write:.env*"]`). A script rune — a `run` command that is not a `*.rune.js` module — runs natively with full access, so crunes refuses grants on it rather than imply a sandbox. An entry still written with `path` or `permissions.run` is refused.
-
-## Batching is a separate gate
-
-`crunes run -b` is refused with `Batch not permitted for "<key>"` unless the rune's config entry declares a `batch` block. It sits beside `run`, not inside it:
-
-```json
-"demo": {
-  "run": ".crunes/runes/demo.rune.js",
-  "batch": { "allow": ["*"], "deny": [] }
-}
-```
-
-Patterns match the argument string after the key, so `"allow": ["info*"]` permits `release info` in a batch while refusing `release bump`. `deny` wins.
-
-## Config layers
-
-Three layers merge, lowest to highest, later winning per key:
-
-```
-1. ~/.crunes/config.json                    global, machine-wide
-2. <project>/.crunes/config.json
-3. <project>/.crunes/config.local.json      never committed
-```
-
-`crunes -p list` prints a Layer column so you can see which layer a rune came from. `CRUNES_NO_GLOBAL=1` drops the global layer entirely — set it in CI so a developer's personal config can never alter project behavior.
-
-Because `plugins` is a boolean map rather than a list, a higher layer can switch off what a lower one enabled: `crunes plugin disable <name>` writes `false` into the project config and leaves the global enable intact.
-
-## Granting a plugin rune extra access
-
-Plugin runes have no `runes.<key>` entry of their own. To give one project-side vars or permissions, add an entry keyed by the fully-qualified name:
-
-```json
-{
-  "plugins": { "my-market@my-plugin": true },
-  "runes": {
-    "my-market@my-plugin:deploy": {
-      "vars": { "region": "us-east-1" },
-      "run": { "permissions": { "allow": ["fs.read:src/**"] } }
-    }
-  }
-}
-```
-
-This key must **always** carry the marketplace prefix. A bare `"my-plugin:deploy"` is not merely ambiguous — it makes the whole config unreadable:
-
-```
-[err] Config unreadable: config.json: runes["my-plugin:deploy"] is a plugin-rune override
-— but "my-plugin" is missing the marketplace prefix. Use the full
-"marketplace@plugin:deploy" form.
-```
-
-Plugin runes always hold read access to their own plugin directory. Everything else is declared in the plugin manifest and consented to at install time.
-
-## Global and rootless runes
-
-A permission granted to a global rune in `~/.crunes/config.json` applies in **every directory** from which that rune is invoked.
-
-In rootless mode — any directory with no `.crunes/config.json` — the global layer is the only layer, and both `@project/` imports and permission targets still resolve against the current working directory. This is what makes a generic "serve this directory" rune work from anywhere, and it is also the reason a broad global grant such as `fs.write:./**` is genuinely dangerous: it applies to whatever directory the user happens to be standing in.
-
-Scope global-rune permissions narrowly and deliberately. Prefer a project-local rune whenever the work is project-specific.
-
-## When the config itself is suspect
+### VERIFY
+Confirm config validity and re-test the failing invocation:
 
 ```bash
-crunes -p doctor    # Node version, config validity, rune count, global config presence
+crunes -p doctor
+crunes -p run <key>
 ```
+
+## Situations
+
+[Bare-Plugin-Override]:
+- Trap: Keying a project override as `"my-plugin:deploy"` instead of `"my-market@my-plugin:deploy"`.
+- Route: Always include the `marketplace@` prefix in `.crunes/config.json` `runes` overrides.
+- Why: A bare plugin key makes the entire project config unreadable.
+
+[Wildcard-Reflex]:
+- Trap: Responding to `'fs.glob:*.md' is not permitted` by granting `"fs.read:**"` or `"*"`.
+- Route: Paste the exact denied scope string first, or check `crunes -p docs utils <ns>` for the exact action name.
+- Why: `glob`, `read`, and `write` are distinct actions; broad wildcards hide accidental blast radius.

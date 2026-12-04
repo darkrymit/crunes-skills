@@ -1,105 +1,47 @@
 ---
 name: crunes-write-plugin
-description: Use when packaging runes into a crunes plugin, writing a plugin manifest, registering a marketplace source, or publishing a plugin for installation by others.
+description: Use when deciding between a local rune, template, or plugin, scaffolding a plugin with plugin create, authoring plugin.json or templates, handling script-plugin trust, or testing marketplace installs.
+license: MIT
+compatibility: Requires crunes >= 0.14.5
+metadata:
+  author: DarkRymit
+  version: "0.14.5"
 ---
 
 # Writing Plugins
 
-A plugin packages runes and templates so other projects can install them. Assumes `crunes >= 0.12.0` — check with `crunes --version`.
+Assumes `crunes >= 0.14.5` — check with `crunes --version`. Verify manifest/CLI commands with `crunes -p plugin --help`, `crunes -p marketplace --help`, and `crunes -p template --help`.
 
-Reach for a plugin only when the logic is *not* specific to one project. Anything that reads this repo's layout, its config, or its conventions belongs in `.crunes/runes/` as a local rune. A plugin earns its packaging when several projects would install the same thing.
+## Decision Flow
 
-## Scaffold
+```dot
+digraph WRITE_PLUGIN {
+    SHOULD_PACKAGE; SCAFFOLD; AUTHOR; LOCAL_E2E;
 
-Do not hand-build the directory — the manifest format is versioned and the scaffolder tracks it:
-
-```bash
-crunes -p -y plugin create <name> --description "What it does"
-```
-
-That produces:
-
-```
-<name>/
-  .crunes-plugin/plugin.json         rune and template declarations, permissions
-  .crunes-plugin/marketplace.json    the marketplace entry for this plugin
-  src/index.rune.js                  1-rune plugin entrypoint (--multi puts runes under runes/example/{src,test}/)
-  test/<name>.test.js                unit + E2E tests
-  templates/example-template/        {src,test}/ folder copied whole by template apply (one src/index.* entry; a script needs approval)
-  README.md  CHANGELOG.md
-```
-
-Note the directory is `.crunes-plugin/`. Nothing is found by convention: each rune names its module in a `run` block, and the `.rune.js` suffix is what runs it in the sandbox.
-
-## plugin.json
-
-```json
-{
-  "format": "1",
-  "runes": {
-    "example": {
-      "name": "Example Rune",
-      "description": "Replace with your rune description",
-      "run": {
-        "command": "src/index.rune.js",
-        "permissions": { "allow": [], "deny": [] }
-      }
-    }
-  },
-  "templates": {
-    "example-template": { "name": "Example Template", "description": "..." }
-  }
+    SHOULD_PACKAGE -> SCAFFOLD  [label="SHARED ACROSS REPOS"];
+    SCAFFOLD       -> AUTHOR    [label="plugin create"];
+    AUTHOR         -> LOCAL_E2E [label="NARROW GRANTS + DOCS"];
+    LOCAL_E2E      -> AUTHOR    [label="DENIAL OR TRUST ISSUE"];
 }
 ```
 
-The `permissions` inside each block are what the installing user is shown and consents to. Declare the narrowest set that works — a plugin asking for `fs.write:./**` is one most people should decline. Blocks behave exactly as in a project config: a rune has a REPL only with a `repl` block, and `repl` does not inherit from `run`. Manifest format is `"1"`. See `crunes-permissions` for scope grammar.
+### SHOULD_PACKAGE
+Pick the right distribution unit before creating a repo:
+- **Local rune (`.crunes/runes/`):** Logic depends on this repo's layout, services, or conventions.
+- **Template (`templates/<name>/`):** Each repo needs its own editable copy (e.g., project-specific workspace setup or custom scripts). Users instantiate it with `crunes -p template apply <tpl> --as <key>`.
+- **Plugin:** Multiple repos run the exact same tool unchanged.
 
-A rune's `run` block may also name a script or program in the plugin, which runs natively with the user's full access. Installing the plugin does not make it runnable: each user must review and trust it with `crunes plugin trust <plugin> [rune]`, and any change to the script, its command or its schema needs trusting again — so a plugin that ships one should say in its README why it cannot be an isolate rune. Check what a manifest declares with `crunes -p docs rune <plugin>:<rune>`.
+### SCAFFOLD
+Never hand-build `.crunes-plugin/` from scratch — run `crunes -p -y plugin create <name> --description "..."` (add `--multi` for multi-rune layout). It generates `.crunes-plugin/plugin.json`, `.crunes-plugin/marketplace.json`, `src/`, `test/`, and `templates/`.
 
-## Writing the runes themselves
+### AUTHOR
+- **Least-privilege `plugin.json`:** Users review and consent to declared scopes at install time (and on updates when scopes expand). Requesting `fs.write:./**` makes careful users decline.
+- **`@plugin/` access:** Plugin runes always hold read access to their own plugin root (`@plugin/...`); only external access (project files, shell, network, sqlite) needs grants.
+- **Avoid script runes in plugins unless required:** Native scripts in a plugin stay blocked after install until each user runs `crunes plugin trust <plugin> [rune]` — and any change to the script, command, or schema invalidates trust. Document in `README.md` why an isolate couldn't be used.
+- **Manifest & templates:** Read [references/manifest-and-templates.md](references/manifest-and-templates.md) when editing `plugin.json`, authoring `templates/<name>/`, or documenting project overrides.
 
-Plugin runes are ordinary runes — same exports, same `@utils`, same sandbox. See `crunes-write-rune`. Two differences:
-
-- `@plugin/path` resolves from the plugin's own root, and a plugin rune always holds read access to its own directory without declaring it.
-- Everything outside that directory — project files, network, shell, environment — must be declared in `plugin.json` and consented to at install time.
-
-## Distribute and install
-
-A marketplace source is any URL or local path holding a `marketplace.json`:
-
-```bash
-crunes -p marketplace add ./my-plugin          # local path, for testing
-crunes -p marketplace add <url>                # published source
-crunes -p marketplace browse                   # every plugin from every configured source
-crunes -p marketplace search <query>
-crunes -p marketplace list                     # configured sources and their names
-crunes -p marketplace update <name>            # refresh one source's cached data
-```
-
-`browse` and `search` return nothing until at least one source is configured. `update` takes the marketplace *name* shown by `marketplace list`, not the URL it was added with.
-
-Installing takes the `<marketplace>@<plugin>` form:
-
-```bash
-crunes -p plugin install my-market@my-plugin
-crunes -p plugin install -g my-market@my-plugin    # enable in every project
-crunes -p plugin list
-crunes -p plugin update <plugin>
-crunes -p plugin disable <plugin>                  # opt this project out
-crunes -p plugin uninstall <plugin>
-```
-
-Install registers the plugin globally and enables it for the current project, prompting for permission consent. On update, only new or escalated permissions re-prompt.
-
-Installed runes appear in `crunes -p list` under a `plugin` layer with a `<plugin>:<key>` key:
-
-```
-demo-plugin:example   Example Rune   plugin: demo-plugin@demo-plugin   plugin
-```
-
-Run them with that key. If two enabled plugins share a bare name, use the fully-qualified `marketplace@plugin:rune` form; the ambiguity error lists the exact keys.
-
-## Test before publishing
+### LOCAL_E2E
+Test from a local marketplace path in a scratch project before publishing; undeclared permissions surface here immediately (after local edits, refresh with `crunes -p marketplace update <name>` and `crunes -p plugin update <name>`):
 
 ```bash
 crunes -p -y marketplace add ./<name>
@@ -109,8 +51,19 @@ crunes -p docs rune <name>:<key>
 crunes -p run <name>:<key>
 ```
 
-Install from the local path first and exercise every rune. A permission you forgot to declare surfaces here as a denial, not in a user's project.
+## Situations
 
-## Project-side configuration
+[Premature-Plugin]:
+- Trap: Building a plugin for logic that reads one repo's specific paths, `.env`, or services.
+- Route: Keep it in `.crunes/runes/`, or ship a `template` if other repos only share the starting skeleton.
+- Why: Rigid plugins force awkward `vars` overrides everywhere instead of clean local runes.
 
-A project can give an installed plugin rune its own vars or extra permissions, keyed by the fully-qualified `marketplace@plugin:rune` string — never a bare plugin name, which makes the config unreadable. `crunes-permissions` covers the exact form.
+[Silent-Script-Block]:
+- Trap: Shipping a native script rune in a plugin and assuming `plugin install` makes it runnable.
+- Route: Prefer `.rune.js` isolates; if native is unavoidable, document `crunes plugin trust <plugin> [rune]` in the plugin `README.md`.
+- Why: Crunes blocks untrusted plugin scripts by default and re-prompts on any edit.
+
+[Marketplace-Update-Arg]:
+- Trap: Passing the marketplace URL to `crunes marketplace update`.
+- Route: Pass the marketplace *name* shown by `crunes -p marketplace list`.
+- Why: `update` keys on the registered marketplace name, not the source URL.

@@ -1,8 +1,8 @@
 # crunes-skills
 
-Agent skills for [crunes](https://github.com/darkrymit/crunes) — small, project-local scripts (*runes*) that AI coding agents run through a sandboxed CLI to gather live project knowledge or perform structured actions.
+Agent skills for [crunes](https://github.com/darkrymit/crunes-cli) — sandboxed project-local and plugin tools (*runes*) that AI coding agents and developers run through a single CLI.
 
-This repository contains skills only: markdown files that teach an agent how to use the `crunes` CLI well. It is not the CLI, and it ships no hooks or runtime code.
+This repository contains markdown skills only: no hooks, no scripts, no runtime code. Skills sit a level **above** the CLI — they teach judgment, trade-offs, blast radius, and lifecycle traps, while routing all syntax and API lookups to `crunes -p docs`.
 
 ## Prerequisites
 
@@ -13,7 +13,7 @@ npm install -g @darkrymit/crunes-cli
 crunes --version
 ```
 
-Requires `crunes >= 0.8.5`.
+Requires `crunes >= 0.14.5`.
 
 ## Installation
 
@@ -36,16 +36,16 @@ Claude Code users can also install through the plugin marketplace:
 /plugin install crunes-skills
 ```
 
-Each skill is standalone — installing one alone works fine.
+Each skill is standalone — installing one alone includes its `references/` and works with zero cross-skill dependencies.
 
 ## Skills
 
 | Skill | Use when |
 |---|---|
-| `crunes` | Orienting in a project with a `.crunes` directory, listing and running runes, deciding whether crunes fits the task, choosing which skill to load next |
-| `crunes-write-rune` | Creating or editing a rune, choosing what it returns, debugging how its arguments parse |
-| `crunes-permissions` | Hitting a permission denial, writing an allow list, granting a plugin rune access, scoping a global rune |
-| `crunes-write-plugin` | Packaging runes into a plugin, writing a manifest, publishing for others |
+| `crunes` | Deciding whether crunes fits a task, choosing `run`/`repl`/`job`/`batch` or local/`template`/plugin, orienting in a `.crunes` project, routing to the next skill |
+| `crunes-write-rune` | Choosing isolate vs native script, designing agent-friendly `args`/`section`s, guarding `--help`, testing with `setupCrunesTest`, managing `repl`/`dispose` |
+| `crunes-permissions` | Diagnosing denials, applying least-privilege scopes, inspecting `shell explain`, managing global/rootless blast radius and config layers |
+| `crunes-write-plugin` | Deciding local rune vs `template` vs plugin, authoring `plugin.json` manifests, handling script-plugin `trust`, testing marketplace installs |
 
 ## Design
 
@@ -58,7 +58,7 @@ crunes -p docs globals          # sandbox globals available without import
 crunes -p docs intro            # the full workspace handbook
 ```
 
-Skills carry what the CLI cannot print: judgment, ordering, invariants, and the gotchas that cost an agent a wasted run. Every factual claim ships with the command that re-proves it, so a stale line corrects itself at read time.
+Skills carry what the CLI cannot print: when to use crunes vs plain shell, isolate vs script trade-offs, permission blast radius, and the traps that waste a run. Every factual claim ships with the command that re-proves it.
 
 ## Replaces crunes-aci
 

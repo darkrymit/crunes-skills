@@ -1,84 +1,80 @@
 ---
 name: crunes
-description: Use when working in a project that has a .crunes directory, when asked to run or list runes, when deciding whether crunes is the right tool for a task, or when you need to know which crunes skill to load next.
+description: Use when working in a .crunes project, listing or running runes, deciding whether crunes fits a task, choosing run/repl/job/batch or local/plugin/template, or routing to the next crunes skill.
+license: MIT
+compatibility: Requires crunes >= 0.14.5
+metadata:
+  author: DarkRymit
+  version: "0.14.5"
 ---
 
 # crunes
 
-Runes are tools registered in project or global config and reached through the `crunes` CLI. They run either in an `isolated-vm` sandbox (ESM modules using `@utils` with declared permissions) or natively as script runes (Node, Python, bash, or direct CLI programs). Assumes `crunes >= 0.10.0` — check with `crunes --version`.
+Assumes `crunes >= 0.14.5` — verify with `crunes --version`. Use `-p` (`--plain`) on every call to strip color and box-drawing.
 
-## Orient
+## Decision Flow
 
-```bash
-crunes --version    # is the CLI installed at all
-crunes -p doctor    # Node version, config validity, rune count, global config
-crunes -p list      # what runes exist here; the Layer column shows project vs global
+```dot
+digraph CRUNES_TRIAGE {
+    ORIENT; FIT_CHECK; MODE; NEXT_SKILL; SKIP;
+
+    ORIENT     -> FIT_CHECK  [label="DOCTOR + LIST OK"];
+    FIT_CHECK  -> MODE       [label="REPEATABLE / STRUCTURED / SANDBOXED"];
+    FIT_CHECK  -> SKIP       [label="ONE-OFF SHELL TASK"];
+    MODE       -> NEXT_SKILL [label="RUN / REPL / JOB / BATCH"];
+}
 ```
 
-Use `-p` for every call. It strips colors and box-drawing, which is what you want when reading output.
+### ORIENT
+Check installed state before acting (`crunes -p doctor`, `crunes -p list`).
+- **Project mode:** `.crunes/config.json` exists here (or pass `--cwd <dir>` / `--ccd <config-dir>` to decouple config from working directory).
+- **Rootless mode:** No `.crunes/` exists; global `~/.crunes/` applies and local state redirects to `~/.crunes/rootless/<hash>/` without touching the directory.
 
-In a directory with **no** `.crunes/config.json`, crunes runs *rootless*: only the global config layer applies, and all local state is redirected under `~/.crunes/rootless/<hash>/`, leaving the directory byte-identical. `crunes init` turns such a directory into a project.
+### FIT_CHECK
+Use crunes when you need repeatable project tooling, structured `section` output, sandboxed untrusted/portable logic, or persistent REPL state. Use plain shell for one-off ad-hoc commands; never suggest turning a task into a rune unprompted.
 
-## Run a rune
+### MODE
+Pick the lightest execution mode and placement that fits:
+- **`run`** (default): One-shot execution (pass `--format jsonl` on `run`/`bench` for structured machine output). If a bare key is ambiguous across plugins, use the `marketplace@plugin:key` form printed in the error.
+- **`repl`**: `crunes -p repl <key>` keeps an isolate alive across turns. Needs its own `repl` permission block.
+- **`job`**: Long-running background work; manage with `crunes -p job list` and `crunes -p job kill <id>`.
+- **`-b` batch**: Chains runes with `+`, but fails unless each rune grants `"batch"` permission.
+- **Local vs Template vs Plugin:** Keep repo-specific logic in `.crunes/runes/`. Use `crunes -p template apply` when a repo needs its own editable copy of a pattern. Package a plugin only when multiple repos share identical logic. Avoid global (`-g`) runes unless safe in *every* directory (`crunes -p bench <key>` before wiring into loops).
 
-```bash
-crunes [global-flags] run [run-flags] <key>[-s section] [rune-args...]
-```
+### NEXT_SKILL
+- Designing, writing, or testing a rune -> **`crunes-write-rune`**
+- Permission denial, blast radius, or config layering -> **`crunes-permissions`**
+- Packaging plugins, templates, or marketplaces -> **`crunes-write-plugin`**
 
-Four things the parser will not forgive:
+## CLI Is the Source of Truth
 
-1. **Global flags go before `run`.** `crunes --cwd . -p run demo` works; `crunes run --cwd . demo` fails with `Unknown option or misplaced flag`.
-2. **Section filters live only inside the key brackets.** `demo[-s example-md]` works. Before the key it is rejected as misplaced; *after* the key it is silently handed to the rune as a raw argument.
-3. **`--help` is not intercepted for isolate runes without a schema.** If an isolate rune does not declare its own help option and check it, `crunes run demo --help` **executes the rune for real**. (Script runes with a declared `args` schema have `--help` intercepted and handled by the CLI). To inspect any rune without running it, use `crunes -p docs rune <key>`.
-4. **An unmatched subcommand does not error.** It falls through to the root with the unknown token in `args.$rest`.
-
-Verify any of these against the real CLI with `crunes -p run --help`.
-
-### Batching
-
-`-b` alone is not enough — batching is permission-gated per rune:
-
-```bash
-crunes -p run -b "demo[-s example-md]" + other-rune arg
-```
-
-Without a `batch` block in the rune's config entry this fails with `Batch not permitted for "<key>"`. The fix is a `"batch": { "allow": ["*"] }` block alongside `run` in the rune's config entry; patterns match the argument string after the key, and `deny` is checked first. See `crunes-permissions`.
-
-### Key prefixes
-
-| Form | Resolves |
-|---|---|
-| `demo` | project config first, then enabled plugins, then global |
-| `project:demo` | project config only |
-| `plugin:demo` | a specific enabled plugin |
-| `marketplace@plugin:demo` | fully qualified — required when two enabled plugins share a bare name |
-
-An ambiguity error always lists the full keys to use. `crunes -p docs rune <key>` accepts the same forms.
-
-## Choose the execution mode
-
-- **`run`** — one-shot. The default; use it unless something below applies.
-- **`repl`** — `crunes -p repl <key>` keeps the isolate alive across inputs, so state persists between turns. Needs its own `repl` permission block, which does not inherit from `run`.
-- **background job** — for long-running work. `crunes -p job list`, `crunes -p job kill <id>`.
-- **global rune** (`-g`) — lives in `~/.crunes/` and is callable from any directory. Read `crunes-permissions` before adding one: a global grant applies in *every* directory you invoke it from.
-- **plugin rune vs local rune** — keep it local when the logic is specific to this project; package a plugin when it is not.
-
-Check cost before wiring a rune into a loop: `crunes -p bench <key>` reports per-rune time and a fast/ok/slow verdict.
-
-## The CLI is the documentation
-
-Prefer these over recalling anything from memory — they are generated from the installed version, so they cannot be stale:
+Never recall flags, command lists, or `@utils` APIs from memory — query the installed CLI (`crunes -p --help`):
 
 ```bash
-crunes -p docs rune <key>       # a rune's args schema, commands, examples, batch status
-crunes -p docs utils            # available @utils namespaces
-crunes -p docs utils <ns>       # full signatures for one namespace
+crunes -p docs rune <key>       # args schema, commands, examples, batch status
+crunes -p docs utils [ns]       # @utils namespaces or full signatures
 crunes -p docs globals          # sandbox globals available without import
-crunes -p docs intro            # the full workspace handbook
+crunes -p docs intro            # full workspace handbook
 ```
 
-## Which skill next
+## Situations
 
-- Writing or editing a rune → **`crunes-write-rune`**
-- A permission denial, or deciding what belongs in an allow list → **`crunes-permissions`**
-- Building or publishing a plugin → **`crunes-write-plugin`**
+[Global-Flags-Before-Command]:
+- Trap: Placing `--cwd`, `--ccd`, or `-p` after `run` or `repl` (`crunes run --cwd . demo`), causing `Unknown option or misplaced flag`.
+- Route: Always put global flags before the subcommand (`crunes --cwd . -p run demo`); verify with `crunes -p run --help`.
+- Why: Global options belong to the root parser, not the rune runner.
+
+[Section-Filter-In-Brackets]:
+- Trap: Passing `-s <name>` before or after `<key>` (`demo -s out`), which either errors or passes `-s out` straight to the rune.
+- Route: Put section filters inside brackets on the key: `crunes -p run "demo[-s out]"`.
+- Why: Bracket syntax binds the filter to that specific rune in single or `-b` batched runs.
+
+[Help-Runs-Isolate]:
+- Trap: Running `crunes run <key> --help` on an unguarded isolate rune, which executes the rune for real.
+- Route: Inspect any rune safely with `crunes -p docs rune <key>` (verify with `crunes -p docs --help`).
+- Why: `--help` is only intercepted automatically for script runes that declare an `args` JSON schema.
+
+[Unknown-Subcommand-Falls-Through]:
+- Trap: Assuming a typoed subcommand errors; unguarded runes fall through to root with tokens in `args.$rest`.
+- Route: Check `crunes -p docs rune <key>` for valid subcommands; in new runes, use `rune.guard(args)`.
+- Why: The underlying parser treats unrecognized tokens as positional arguments by default.
