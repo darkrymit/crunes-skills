@@ -2,15 +2,15 @@
 name: crunes-write-plugin
 description: Use when deciding between a local rune, template, or plugin, scaffolding a plugin with plugin create, authoring plugin.json or templates, handling script-plugin trust, or testing marketplace installs.
 license: MIT
-compatibility: Requires crunes >= 0.14.5
+compatibility: Requires crunes >= 0.15.0
 metadata:
   author: DarkRymit
-  version: "0.14.5"
+  version: "0.15.0"
 ---
 
 # Writing Plugins
 
-Assumes `crunes >= 0.14.5` — check with `crunes --version`. Verify manifest/CLI commands with `crunes -p plugin --help`, `crunes -p marketplace --help`, and `crunes -p template --help`.
+Assumes `crunes >= 0.15.0` — check with `crunes --version`. Verify manifest/CLI commands with `crunes -p plugin --help`, `crunes -p marketplace --help`, and `crunes -p template --help`.
 
 ## Decision Flow
 
@@ -62,8 +62,3 @@ crunes -p run <name>:<key>
 - Trap: Shipping a native script rune in a plugin and assuming `plugin install` makes it runnable.
 - Route: Prefer `.rune.js` isolates; if native is unavoidable, document `crunes plugin trust <plugin> [rune]` in the plugin `README.md`.
 - Why: Crunes blocks untrusted plugin scripts by default and re-prompts on any edit.
-
-[Marketplace-Update-Arg]:
-- Trap: Passing the marketplace URL to `crunes marketplace update`.
-- Route: Pass the marketplace *name* shown by `crunes -p marketplace list`.
-- Why: `update` keys on the registered marketplace name, not the source URL.

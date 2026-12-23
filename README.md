@@ -13,7 +13,7 @@ npm install -g @darkrymit/crunes-cli
 crunes --version
 ```
 
-Requires `crunes >= 0.14.5`.
+Requires `crunes >= 0.15.0`.
 
 ## Installation
 
@@ -42,7 +42,7 @@ Each skill is standalone — installing one alone includes its `references/` and
 
 | Skill | Use when |
 |---|---|
-| `crunes` | Deciding whether crunes fits a task, choosing `run`/`repl`/`job`/`batch` or local/`template`/plugin, orienting in a `.crunes` project, routing to the next skill |
+| `crunes` | Deciding whether crunes fits a task, choosing `run`/`repl`/`job` or local/`template`/plugin, orienting in a `.crunes` project, routing to the next skill |
 | `crunes-write-rune` | Choosing isolate vs native script, designing agent-friendly `args`/`section`s, guarding `--help`, testing with `setupCrunesTest`, managing `repl`/`dispose` |
 | `crunes-permissions` | Diagnosing denials, applying least-privilege scopes, inspecting `shell explain`, managing global/rootless blast radius and config layers |
 | `crunes-write-plugin` | Deciding local rune vs `template` vs plugin, authoring `plugin.json` manifests, handling script-plugin `trust`, testing marketplace installs |

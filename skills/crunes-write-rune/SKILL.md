@@ -2,15 +2,15 @@
 name: crunes-write-rune
 description: Use when deciding between isolate and script runes, designing rune args and sections, guarding --help, testing with setupCrunesTest, or managing repl/dispose lifecycles.
 license: MIT
-compatibility: Requires crunes >= 0.14.5
+compatibility: Requires crunes >= 0.15.0
 metadata:
   author: DarkRymit
-  version: "0.14.5"
+  version: "0.15.0"
 ---
 
 # Writing Runes
 
-Assumes `crunes >= 0.14.5` — check with `crunes --version`. Query `crunes -p docs --help` (lifecycle topics: `args`, `run`, `repl`, `input-repl`), `crunes -p docs utils`, and `crunes -p docs globals` instead of memorizing signatures.
+Assumes `crunes >= 0.15.0` — check with `crunes --version`. Query `crunes -p docs --help` (lifecycle topics: `args`, `run`, `repl`, `input-repl`), `crunes -p docs utils`, and `crunes -p docs globals` instead of memorizing signatures.
 
 ## Decision Flow
 
@@ -34,8 +34,8 @@ Run `crunes -p -y create <key> --format markdown` (or `--lang bash|python|node`,
 
 ### DESIGN_CONTRACT
 Make every rune safe and predictable for both humans and agents:
-- **Guard the top of `run(args)`:** Declare `-h, --help` in `args(builder)` and call `const stop = rune.guard(args); if (stop) return stop` before any I/O or dispatch. This catches unknown commands (`Did you mean?`), `--help`, unknown options, and missing positionals.
-- **Return named sections:** Use `section.create(name, { type: 'markdown' | 'tree', content | root })` so callers can slice output with `key[-s name]`; use `section.emit(...)` for progress on long work (`crunes -p docs utils section`).
+- **Guard the top of `run(args)`:** Declare `-h, --help` in `args(builder)` and call `const stop = rune.guard(args); if (stop) return stop` before any I/O or dispatch. This catches unknown commands (`Did you mean?`), a missing command, and missing positionals. crunes itself stops a rune with an `args` export on an undeclared option; a rune that forwards options must say so with `allowUnknownOptions()` (`crunes -p docs args`).
+- **Return named sections:** Use `section.create(name, data)` so callers can slice output with `run -s name <key>`. Pick the type that matches the data (a table as `table`, not markdown), so JSON callers get values instead of text; a wrong shape fails the rune. Text output shows a heading only when you set `title`. Use `section.emit(...)` for progress on long work (`crunes -p docs utils section`).
 - **Clean up handles:** Export `dispose()` (or `disposeRepl()` in REPL mode) when holding DB/file/timer resources (`crunes -p docs run`, `crunes -p docs repl`).
 - **Script runes:** Read [references/script-runes.md](references/script-runes.md) when configuring `args` JSON schemas, `pass: "mapped"`, or `output: "sections"`.
 
@@ -43,7 +43,7 @@ Make every rune safe and predictable for both humans and agents:
 Run unit/E2E tests with `node --test` via `@darkrymit/crunes-cli/test` (`setupCrunesTest`), then verify live CLI behavior:
 
 ```bash
-crunes -p docs rune <key>        # schema, commands, batch status
+crunes -p docs rune <key>        # schema, commands
 crunes -p run <key> --help       # help path stops cleanly without side effects
 crunes -p run <key>              # expected sections
 crunes -p bench <key>            # fast / ok / slow verdict
@@ -54,9 +54,9 @@ Read [references/testing-and-repl.md](references/testing-and-repl.md) when writi
 ## Situations
 
 [Unguarded-Help-Side-Effects]:
-- Trap: Dispatching on `args.$command` before checking `rune.guard(args)` or `args.help`, causing `--help` to run mutations.
+- Trap: Declaring `-h, --help` but dispatching on `args.$command` before `rune.guard(args)` or `args.help`, causing `--help` to run mutations.
 - Route: Always put `const stop = rune.guard(args); if (stop) return stop` on line 1 of `run(args)`.
-- Why: Isolate runes do not intercept `--help` in the CLI runner.
+- Why: crunes answers `--help` only while it is undeclared; once `args` declares it, the rune must handle it.
 
 [Node-Builtin-Import]:
 - Trap: Importing `node:fs`, `node:path`, or `node:child_process` inside a `.rune.js` isolate.
