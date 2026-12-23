@@ -21,7 +21,7 @@ digraph WRITE_RUNE {
     CHOOSE_TIER     -> SCAFFOLD        [label="ISOLATE (.rune.js) OR SCRIPT"];
     SCAFFOLD        -> DESIGN_CONTRACT [label="create OR template apply"];
     DESIGN_CONTRACT -> TEST_LOOP       [label="GUARD + SECTIONS + DISPOSE"];
-    TEST_LOOP       -> DESIGN_CONTRACT [label="TEST OR BENCH FAIL"];
+    TEST_LOOP       -> DESIGN_CONTRACT [label="TEST FAILS OR TOO SLOW"];
 }
 ```
 
@@ -45,8 +45,7 @@ Run unit/E2E tests with `node --test` via `@darkrymit/crunes-cli/test` (`setupCr
 ```bash
 crunes -p docs rune <key>        # schema, commands
 crunes -p run <key> --help       # help path stops cleanly without side effects
-crunes -p run <key>              # expected sections
-crunes -p bench <key>            # fast / ok / slow verdict
+crunes -p run --time <key>       # expected sections, and how long they took
 ```
 
 Read [references/testing-and-repl.md](references/testing-and-repl.md) when writing `setupCrunesTest` suites (including `sqlite`) or implementing REPL exports.

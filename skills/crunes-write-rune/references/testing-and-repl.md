@@ -7,7 +7,7 @@
 `crunes create` scaffolds `test/<key>.test.js` using Node's built-in test runner and `@darkrymit/crunes-cli/test`:
 - Use `setupCrunesTest` to run isolate or script runes in a controlled test harness (supports `sqlite` fixtures in `crunes >= 0.14.1`).
 - Prefer testing both happy paths and `rune.guard` edge cases (`--help`, unknown command, missing positional) via `node --test`.
-- Keep tests fast and deterministic; verify real CLI integration with `crunes -p docs rune <key>` and `crunes -p bench <key>`.
+- Keep tests fast and deterministic; verify real CLI integration with `crunes -p docs rune <key>` and `crunes -p run --time <key>`.
 
 ## REPL Lifecycle Traps
 
