@@ -37,7 +37,7 @@ Use crunes when you need repeatable project tooling, structured `section` output
 Pick the lightest execution mode and placement that fits:
 - **`run`** (default): One-shot execution of one rune. Chain several in your shell: `crunes -p run a && crunes -p run b`. If a bare key is ambiguous across plugins, use the `marketplace@plugin:key` form printed in the error.
 - **`repl`**: `crunes -p repl <key>` keeps an isolate alive across turns. Needs its own `repl` permission block.
-- **`job`**: Long-running background work; manage with `crunes -p job list` and `crunes -p job kill <id>`.
+- **`job`**: Long-running background work; manage with `crunes -p job list`, `crunes -p job kill <id>` and `crunes -p job clear` (removes finished ones and their output).
 - **Local vs Template vs Plugin:** Keep repo-specific logic in `.crunes/runes/`. Use `crunes -p template apply` when a repo needs its own editable copy of a pattern. Package a plugin only when multiple repos share identical logic. Avoid global (`-g`) runes unless safe in *every* directory (`crunes -p run --time <key>` before wiring into loops).
 - **Composing runes & plugins:** Read [references/composition-patterns.md](references/composition-patterns.md) when designing how shared plugins, project overrides, and adapters fit together.
 
