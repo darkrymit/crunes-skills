@@ -26,7 +26,7 @@ It replaces `crunes-aci`. The `UserPromptSubmit` hook and `$$key(args)` token in
 
 - **PASSIVE POSTURE** — Skills help with crunes work when asked. They never suggest converting a task into a rune unprompted.
 
-- **STATE THE CLI FLOOR** — Every skill states its assumed minimum CLI version (`>= 0.14.5`) in `compatibility` and once at the top with `crunes --version` as the check.
+- **STATE THE CLI FLOOR** — Every skill states its assumed minimum CLI version (`>= 0.15.0`) in `compatibility` and once at the top with `crunes --version` as the check.
 
 ## Coding Principles
 

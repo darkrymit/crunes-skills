@@ -12,4 +12,5 @@
 
 - **Always declare an `args` block** (inline or `.json` path) for non-trivial scripts: crunes validates types/required flags and handles `--help` before spawning the process.
 - **`"pass": "mapped"`:** Translates validated caller flags into native CLI tokens (e.g. `"to": "-n{value}"`).
-- **`"output": "sections"`:** Parses stdout JSON lines matching `{"type": "section", "section": {"name": "...", "data": {"type": "markdown", "content": "..."}}}` into structured sections; otherwise single runs stream stdout/stderr directly and framed runs (`-b`, `job`, `bench`) capture stdout.
+- **`"output": "sections"`:** Parses stdout JSON lines matching `{"type": "section", "section": {"name": "...", "data": {"type": "markdown", "content": "..."}}}` into structured sections, which must have a shape listed by `crunes -p docs utils section`.
+- **Without it**, text output gives the script the caller's own streams and exit code. With `--format json|jsonl`, in a job, or called by another rune, stdout is captured as one section and a non-zero exit becomes a failed rune with status 1.
