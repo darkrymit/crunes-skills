@@ -36,6 +36,7 @@ Run `crunes -p -y create <key> --format markdown` (or `--lang bash|python|node`,
 Make every rune safe and predictable for both humans and agents:
 - **Guard the top of `run(args)`:** Declare `-h, --help` in `args(builder)` and call `const stop = rune.guard(args); if (stop) return stop` before any I/O or dispatch. This catches unknown commands (`Did you mean?`), a missing command, and missing positionals. crunes itself stops a rune with an `args` export on an undeclared option; a rune that forwards options must say so with `allowUnknownOptions()` (`crunes -p docs args`).
 - **Return named sections:** Use `section.create(name, data)` so callers can slice output with `run -s name <key>`. Pick the type that matches the data (a table as `table`, not markdown), so JSON callers get values instead of text; a wrong shape fails the rune. Text output shows a heading only when you set `title`. Use `section.emit(...)` for progress on long work (`crunes -p docs utils section`).
+- **Report findings as `problems`:** A check that finds something has not failed; return a section of type `problems` instead of throwing a message. Errors in it end the run with status 1 and callers get the list as data (`crunes -p docs utils section`).
 - **Clean up handles:** Export `dispose()` (or `disposeRepl()` in REPL mode) when holding DB/file/timer resources (`crunes -p docs run`, `crunes -p docs repl`).
 - **Script runes:** Read [references/script-runes.md](references/script-runes.md) when configuring `args` JSON schemas, `pass: "mapped"`, or `output: "sections"`.
 
