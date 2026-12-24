@@ -36,7 +36,7 @@ Claude Code users can also install through the plugin marketplace:
 /plugin install crunes-skills
 ```
 
-Each skill is standalone — installing one alone includes its `references/` and works with zero cross-skill dependencies.
+Each skill is standalone — installing one alone works, with zero cross-skill dependencies.
 
 ## Skills
 
@@ -49,13 +49,13 @@ Each skill is standalone — installing one alone includes its `references/` and
 
 ## Design
 
-These skills deliberately contain no `@utils` signatures, namespace lists, flag tables, or command inventories. The CLI generates all of that from the installed version:
+These skills are pointers. They say when something applies, what to weigh, and which page to read. The pages, recipes and signatures come with the installed crunes, so they always fit its version:
 
 ```bash
-crunes -p docs rune <key>       # a rune's args schema, commands, examples
-crunes -p docs utils <ns>       # full signatures for one namespace
-crunes -p docs globals          # sandbox globals available without import
-crunes -p docs intro            # the full workspace handbook
+crunes -p docs list                     # everything there is
+crunes -p docs read recipes/blocked     # one page
+crunes -p docs search <words>           # a function or page by what it does
+crunes -p docs rune <key>               # how a rune is called
 ```
 
 Skills carry what the CLI cannot print: when to use crunes vs plain shell, isolate vs script trade-offs, permission blast radius, and the traps that waste a run. Every factual claim ships with the command that re-proves it.

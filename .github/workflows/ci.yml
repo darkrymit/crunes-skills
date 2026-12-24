@@ -30,22 +30,3 @@ jobs:
           for f in skills/crunes-*/SKILL.md; do
             test "$(wc -l < "$f")" -le 200 || { echo "over 200 lines: $f"; exit 1; }
           done
-      - name: Validate local references links
-        run: |
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            for (const dir of fs.readdirSync("skills")) {
-              const skillPath = path.join("skills", dir, "SKILL.md");
-              if (!fs.existsSync(skillPath)) continue;
-              const text = fs.readFileSync(skillPath, "utf8");
-              const refs = [...text.matchAll(/references\/[a-zA-Z0-9._-]+\.md/g)].map(m => m[0]);
-              for (const ref of refs) {
-                const target = path.join("skills", dir, ref);
-                if (!fs.existsSync(target)) {
-                  console.error("Missing reference:", target);
-                  process.exit(1);
-                }
-              }
-            }
-          '

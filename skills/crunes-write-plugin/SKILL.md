@@ -10,57 +10,23 @@ metadata:
 
 # Writing Plugins
 
-Assumes `crunes >= 0.15.0` — check with `crunes --version`. Verify manifest/CLI commands with `crunes -p plugin --help`, `crunes -p marketplace --help`, and `crunes -p template --help`.
+This skill says when a plugin is right and what to weigh. The steps come with the installed crunes. Assumes `crunes >= 0.15.0`, check with `crunes --version`.
 
-## Decision Flow
+## Which page
 
-```dot
-digraph WRITE_PLUGIN {
-    SHOULD_PACKAGE; SCAFFOLD; AUTHOR; LOCAL_E2E;
+| You want to | Read |
+|---|---|
+| know whether it should be a plugin at all | `crunes -p docs read 'recipes/choose#where-it-belongs'` |
+| write and try a plugin or template | `crunes -p docs read recipes/write-plugin` |
+| write functions that several runes import | `crunes -p docs read recipes/write-library` |
+| ship recipes and a specification with it | `crunes -p docs read reference/knowledge-pages` |
+| set up a plugin's rune for one project | `crunes -p docs read reference/plugin-runes recipes/change-config` |
+| write the runes in it | the skill **`crunes-write-rune`** |
 
-    SHOULD_PACKAGE -> SCAFFOLD  [label="SHARED ACROSS REPOS"];
-    SCAFFOLD       -> AUTHOR    [label="plugin create"];
-    AUTHOR         -> LOCAL_E2E [label="NARROW GRANTS + DOCS"];
-    LOCAL_E2E      -> AUTHOR    [label="DENIAL OR TRUST ISSUE"];
-}
-```
+## Judgement
 
-### SHOULD_PACKAGE
-Pick the right distribution unit before creating a repo:
-- **Local rune (`.crunes/runes/`):** Logic depends on this repo's layout, services, or conventions.
-- **Template (`templates/<name>/`):** Each repo needs its own editable copy (e.g., project-specific workspace setup or custom scripts). Users instantiate it with `crunes -p template apply <tpl> --as <key>`.
-- **Plugin:** Multiple repos run the exact same tool unchanged.
-- **Library:** Multiple runes import the same functions; nothing to run by itself.
-
-### SCAFFOLD
-Never hand-build a plugin from scratch — run `crunes -p -y plugin create <name> --description "..."` (add `--multi` for multi-rune layout). It generates `crunes.json`, `marketplace.json`, `src/`, `test/`, and `templates/`.
-
-### AUTHOR
-- **Least-privilege `crunes.json`:** Users review and consent to declared scopes at install time (and on updates when scopes expand). Requesting `fs.write:./**` makes careful users decline.
-- **`@plugin/` access:** Plugin runes always hold read access to their own plugin root (`@plugin/...`); only external access (project files, shell, network, sqlite) needs grants.
-- **Avoid script runes in plugins unless required:** Native scripts in a plugin stay blocked after install until each user has seen and trusted them, at install or with `crunes plugin trust <plugin>` — and any change in the script's folder, its command, or schema ends that. Document in `README.md` why an isolate couldn't be used.
-- **Library:** Code that several runes import, not run by itself, is a library (`@lib/<name>`). Read [references/libraries.md](references/libraries.md).
-- **Manifest & templates:** Read [references/manifest-and-templates.md](references/manifest-and-templates.md) when editing `crunes.json`, authoring `templates/<name>/`, or documenting project overrides.
-
-### LOCAL_E2E
-Test from a local marketplace path in a scratch project before publishing; undeclared permissions surface here immediately (after local edits, refresh with `crunes -p marketplace update <name>` and `crunes -p plugin update <name>`):
-
-```bash
-crunes -p -y marketplace add ./<name>
-crunes -p -y plugin install <name>@<name>
-crunes -p list
-crunes -p docs rune <name>:<key>
-crunes -p run <name>:<key>
-```
-
-## Situations
-
-[Premature-Plugin]:
-- Trap: Building a plugin for logic that reads one repo's specific paths, `.env`, or services.
-- Route: Keep it in `.crunes/runes/`, or ship a `template` if other repos only share the starting skeleton.
-- Why: Rigid plugins force awkward `vars` overrides everywhere instead of clean local runes.
-
-[Silent-Script-Block]:
-- Trap: Shipping a native script rune in a plugin and assuming `plugin install` makes it runnable.
-- Route: Prefer `.rune.js` isolates; if native is unavoidable, document `crunes plugin trust <plugin>` in the plugin `README.md`.
-- Why: Crunes blocks untrusted plugin scripts by default and re-prompts on any edit.
+- **Not too early.** Logic that reads one project's paths or services belongs in that project. When others only want the same beginning, ship a template.
+- **Ask for little.** Users read the permissions before they accept them, and `fs.write:./**` makes careful people decline.
+- **Avoid script runes in a plugin.** They stay blocked until each user has read and trusted them, and every change ends that trust. When one is needed, the README says why.
+- **Help and knowledge are two things.** Help comes from `args`. What goes beyond it, how to do something well and what goes wrong, belongs in `docs/`, where users find it with `crunes docs`.
+- Try it from a local marketplace before publishing. Missing permissions only show there.
