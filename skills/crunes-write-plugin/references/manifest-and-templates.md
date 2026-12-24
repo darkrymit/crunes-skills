@@ -2,11 +2,12 @@
 
 <!-- Verify plugin and template CLI flags with `crunes -p plugin --help` and `crunes -p template --help`. -->
 
-## `.crunes-plugin/plugin.json` (`"format": "1"`)
+## `crunes.json` (`"kind": "plugin"`)
 
 ```json
 {
   "format": "1",
+  "kind": "plugin",
   "runes": {
     "example": {
       "name": "Example Rune",

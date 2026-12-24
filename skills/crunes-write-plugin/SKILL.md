@@ -1,6 +1,6 @@
 ---
 name: crunes-write-plugin
-description: Use when deciding between a local rune, template, or plugin, scaffolding a plugin with plugin create, authoring plugin.json or templates, handling script-plugin trust, or testing marketplace installs.
+description: Use when deciding between a local rune, template, or plugin, scaffolding a plugin with plugin create, authoring crunes.json or templates, handling script-plugin trust, or testing marketplace installs.
 license: MIT
 compatibility: Requires crunes >= 0.15.0
 metadata:
@@ -30,16 +30,17 @@ Pick the right distribution unit before creating a repo:
 - **Local rune (`.crunes/runes/`):** Logic depends on this repo's layout, services, or conventions.
 - **Template (`templates/<name>/`):** Each repo needs its own editable copy (e.g., project-specific workspace setup or custom scripts). Users instantiate it with `crunes -p template apply <tpl> --as <key>`.
 - **Plugin:** Multiple repos run the exact same tool unchanged.
+- **Library:** Multiple runes import the same functions; nothing to run by itself.
 
 ### SCAFFOLD
-Never hand-build `.crunes-plugin/` from scratch — run `crunes -p -y plugin create <name> --description "..."` (add `--multi` for multi-rune layout). It generates `.crunes-plugin/plugin.json`, `.crunes-plugin/marketplace.json`, `src/`, `test/`, and `templates/`.
+Never hand-build a plugin from scratch — run `crunes -p -y plugin create <name> --description "..."` (add `--multi` for multi-rune layout). It generates `crunes.json`, `marketplace.json`, `src/`, `test/`, and `templates/`.
 
 ### AUTHOR
-- **Least-privilege `plugin.json`:** Users review and consent to declared scopes at install time (and on updates when scopes expand). Requesting `fs.write:./**` makes careful users decline.
+- **Least-privilege `crunes.json`:** Users review and consent to declared scopes at install time (and on updates when scopes expand). Requesting `fs.write:./**` makes careful users decline.
 - **`@plugin/` access:** Plugin runes always hold read access to their own plugin root (`@plugin/...`); only external access (project files, shell, network, sqlite) needs grants.
-- **Avoid script runes in plugins unless required:** Native scripts in a plugin stay blocked after install until each user runs `crunes plugin trust <plugin> [rune]` — and any change to the script, command, or schema invalidates trust. Document in `README.md` why an isolate couldn't be used.
-- **Extension (rare):** Only when runes need something the sandbox cannot do and an npm package or script rune cannot give them, such as an open database connection. It adds functions to `@utils` and needs `crunes plugin trust <plugin>`. Read [references/extensions.md](references/extensions.md).
-- **Manifest & templates:** Read [references/manifest-and-templates.md](references/manifest-and-templates.md) when editing `plugin.json`, authoring `templates/<name>/`, or documenting project overrides.
+- **Avoid script runes in plugins unless required:** Native scripts in a plugin stay blocked after install until each user has seen and trusted them, at install or with `crunes plugin trust <plugin>` — and any change in the script's folder, its command, or schema ends that. Document in `README.md` why an isolate couldn't be used.
+- **Library:** Code that several runes import, not run by itself, is a library (`@lib/<name>`). Read [references/libraries.md](references/libraries.md).
+- **Manifest & templates:** Read [references/manifest-and-templates.md](references/manifest-and-templates.md) when editing `crunes.json`, authoring `templates/<name>/`, or documenting project overrides.
 
 ### LOCAL_E2E
 Test from a local marketplace path in a scratch project before publishing; undeclared permissions surface here immediately (after local edits, refresh with `crunes -p marketplace update <name>` and `crunes -p plugin update <name>`):
@@ -61,5 +62,5 @@ crunes -p run <name>:<key>
 
 [Silent-Script-Block]:
 - Trap: Shipping a native script rune in a plugin and assuming `plugin install` makes it runnable.
-- Route: Prefer `.rune.js` isolates; if native is unavoidable, document `crunes plugin trust <plugin> [rune]` in the plugin `README.md`.
+- Route: Prefer `.rune.js` isolates; if native is unavoidable, document `crunes plugin trust <plugin>` in the plugin `README.md`.
 - Why: Crunes blocks untrusted plugin scripts by default and re-prompts on any edit.
