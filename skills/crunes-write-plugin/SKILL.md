@@ -38,6 +38,7 @@ Never hand-build `.crunes-plugin/` from scratch — run `crunes -p -y plugin cre
 - **Least-privilege `plugin.json`:** Users review and consent to declared scopes at install time (and on updates when scopes expand). Requesting `fs.write:./**` makes careful users decline.
 - **`@plugin/` access:** Plugin runes always hold read access to their own plugin root (`@plugin/...`); only external access (project files, shell, network, sqlite) needs grants.
 - **Avoid script runes in plugins unless required:** Native scripts in a plugin stay blocked after install until each user runs `crunes plugin trust <plugin> [rune]` — and any change to the script, command, or schema invalidates trust. Document in `README.md` why an isolate couldn't be used.
+- **Extension (rare):** Only when runes need something the sandbox cannot do and an npm package or script rune cannot give them, such as an open database connection. It adds functions to `@utils` and needs `crunes plugin trust <plugin>`. Read [references/extensions.md](references/extensions.md).
 - **Manifest & templates:** Read [references/manifest-and-templates.md](references/manifest-and-templates.md) when editing `plugin.json`, authoring `templates/<name>/`, or documenting project overrides.
 
 ### LOCAL_E2E
