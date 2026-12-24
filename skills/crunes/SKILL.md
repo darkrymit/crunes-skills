@@ -74,7 +74,7 @@ crunes -p docs intro            # full workspace handbook
 - Route: Inspect any rune safely with `crunes -p docs rune <key>` (verify with `crunes -p docs --help`).
 - Why: `--help` is answered only for runes with an argument schema.
 
-[Unknown-Subcommand-Falls-Through]:
-- Trap: Assuming a typoed subcommand errors; unguarded runes fall through to root with tokens in `args.$rest`.
-- Route: Check `crunes -p docs rune <key>` for valid subcommands; in new runes, use `rune.guard(args)`. Unknown *options* do stop a rune that declares arguments, with exit status 2.
-- Why: The underlying parser treats unrecognized tokens as positional arguments by default.
+[Unknown-Subcommand-Can-Be-Text]:
+- Trap: Assuming a typoed subcommand always errors. A rune that declares a positional beside its commands takes the word as text.
+- Route: Check `crunes -p docs rune <key>` for valid subcommands. Without such a positional, an unknown command stops the rune with exit status 2, as unknown options do.
+- Why: Only the positional tells text and a mistyped command apart.
