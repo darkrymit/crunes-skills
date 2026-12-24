@@ -60,8 +60,8 @@ Read [references/testing-and-repl.md](references/testing-and-repl.md) when writi
 
 [Node-Builtin-Import]:
 - Trap: Importing `node:fs`, `node:path`, or `node:child_process` inside a `.rune.js` isolate.
-- Route: Use `@utils` (`crunes -p docs utils`), or switch to a script rune if native modules are mandatory.
-- Why: `node:*` imports are hard-blocked inside `isolated-vm`.
+- Route: Use `@utils` (`crunes -p docs utils`) and web standards (`crunes -p docs globals`), or switch to a script rune if native modules are mandatory.
+- Why: `node:*` imports are hard-blocked inside `isolated-vm`, and `Buffer` does not exist there.
 
 [Repl-Args-And-Grants-Trap]:
 - Trap: Assuming `repl` inherits `args()` or `run.permissions` from `run`.
